@@ -2,6 +2,12 @@ import mongoose from "mongoose";
 
 const orderSchema = new mongoose.Schema(
   {
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      select: false,
+    },
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",

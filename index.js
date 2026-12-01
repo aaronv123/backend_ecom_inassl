@@ -6,6 +6,7 @@ import productsRoutes from "./routes/productsRoutes.js";
 import customersRoutes from "./routes/customersRoutes.js";
 import ordersRoutes from "./routes/ordersRoutes.js";
 import usersRoutes from "./routes/usersRoutes.js";
+import { requireAuth } from "./middleware/requireAuth.js";
 
 dotenv.config();
 
@@ -19,9 +20,9 @@ app.get("/", (req, res) => {
   res.json({ message: "API is running" });
 });
 
-app.use("/api/products", productsRoutes);
-app.use("/api/customers", customersRoutes);
-app.use("/api/orders", ordersRoutes);
+app.use("/api/products", requireAuth, productsRoutes);
+app.use("/api/customers", requireAuth, customersRoutes);
+app.use("/api/orders", requireAuth, ordersRoutes);
 app.use("/api/users", usersRoutes);
 
 app.use((req, res) => {

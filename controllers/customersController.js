@@ -19,7 +19,7 @@ function invalidId(id) {
 
 export async function listCustomers(req, res, next) {
   try {
-    const customers = await Customer.find().sort({ createdAt: -1 });
+    const customers = await Customer.find({ owner: req.user._id }).sort({ createdAt: -1 });
     res.json(customers);
   } catch (error) {
     next(error);
@@ -32,7 +32,7 @@ export async function getCustomer(req, res, next) {
   }
 
   try {
-    const customer = await Customer.findById(req.params.id);
+    const customer = await Customer.findOne({ _id: req.params.id, owner: req.user._id });
     if (!customer) return res.status(404).json({ message: "Customer not found." });
     res.json(customer);
   } catch (error) {
@@ -42,7 +42,10 @@ export async function getCustomer(req, res, next) {
 
 export async function createCustomer(req, res, next) {
   try {
-    const customer = await Customer.create(pickCustomerFields(req.body));
+    const customer = await Customer.create({
+      ...pickCustomerFields(req.body),
+      owner: req.user._id,
+    });
     res.status(201).json(customer);
   } catch (error) {
     next(error);
@@ -55,8 +58,8 @@ export async function updateCustomer(req, res, next) {
   }
 
   try {
-    const customer = await Customer.findByIdAndUpdate(
-      req.params.id,
+    const customer = await Customer.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id },
       pickCustomerFields(req.body),
       { new: true, runValidators: true }
     );
@@ -73,13 +76,16 @@ export async function deleteCustomer(req, res, next) {
   }
 
   try {
-    if (await Order.exists({ customer: req.params.id })) {
+    if (await Order.exists({ customer: req.params.id, owner: req.user._id })) {
       return res.status(409).json({
         message: "This customer has orders and cannot be deleted.",
       });
     }
 
-    const customer = await Customer.findByIdAndDelete(req.params.id);
+    const customer = await Customer.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
     if (!customer) return res.status(404).json({ message: "Customer not found." });
     res.status(204).end();
   } catch (error) {

@@ -13,7 +13,7 @@ function invalidId(id) {
   return !mongoose.isValidObjectId(id);
 }
 
-async function validateOrderInput(body, res) {
+async function validateOrderInput(req, body, res) {
   const { customer, product, quantity, status } = body ?? {};
   if (
     invalidId(customer) ||
@@ -32,8 +32,8 @@ async function validateOrderInput(body, res) {
   }
 
   const [customerRecord, productRecord] = await Promise.all([
-    Customer.findById(customer),
-    Product.findById(product),
+    Customer.findOne({ _id: customer, owner: req.user._id }),
+    Product.findOne({ _id: product, owner: req.user._id }),
   ]);
   if (!customerRecord) {
     res.status(400).json({ message: "Customer not found." });
@@ -55,7 +55,7 @@ async function validateOrderInput(body, res) {
 
 export async function listOrders(req, res, next) {
   try {
-    const orders = await Order.find()
+    const orders = await Order.find({ owner: req.user._id })
       .populate(orderPopulation)
       .sort({ createdAt: -1 });
     res.json(orders);
@@ -70,7 +70,10 @@ export async function getOrder(req, res, next) {
   }
 
   try {
-    const order = await Order.findById(req.params.id).populate(orderPopulation);
+    const order = await Order.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+    }).populate(orderPopulation);
     if (!order) return res.status(404).json({ message: "Order not found." });
     res.json(order);
   } catch (error) {
@@ -80,10 +83,10 @@ export async function getOrder(req, res, next) {
 
 export async function createOrder(req, res, next) {
   try {
-    const values = await validateOrderInput(req.body, res);
+    const values = await validateOrderInput(req, req.body, res);
     if (!values) return;
 
-    const order = await Order.create(values);
+    const order = await Order.create({ ...values, owner: req.user._id });
     res.status(201).json(await order.populate(orderPopulation));
   } catch (error) {
     next(error);
@@ -96,13 +99,14 @@ export async function updateOrder(req, res, next) {
   }
 
   try {
-    const values = await validateOrderInput(req.body, res);
+    const values = await validateOrderInput(req, req.body, res);
     if (!values) return;
 
-    const order = await Order.findByIdAndUpdate(req.params.id, values, {
-      new: true,
-      runValidators: true,
-    }).populate(orderPopulation);
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id },
+      values,
+      { new: true, runValidators: true }
+    ).populate(orderPopulation);
     if (!order) return res.status(404).json({ message: "Order not found." });
     res.json(order);
   } catch (error) {
@@ -116,7 +120,10 @@ export async function deleteOrder(req, res, next) {
   }
 
   try {
-    const order = await Order.findByIdAndDelete(req.params.id);
+    const order = await Order.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
     if (!order) return res.status(404).json({ message: "Order not found." });
     res.status(204).end();
   } catch (error) {
